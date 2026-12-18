@@ -1,0 +1,62 @@
+---
+name: ty-elog-ledger
+metadata:
+  version: "1.0.0"
+description: 通过 e 日志台账后台 API 查询和维护需求、Bug、任务、版本、评论、相关人和人员配置，支持 Bug 转需求、模块维护、任务安排、我的日志（MyLog）计划同步、日志对账与实际工时查询。当用户提到 e 日志台账或要求操作该台账网页对应数据时使用。
+---
+
+# e 日志台账
+
+把用户的自然语言转换为已核实的 HTTP 请求，由本地 Python 客户端直接调用台账后台。技能由当前 AI 对话执行，不需要另建聊天服务。
+
+## 连接
+
+以本技能所在目录为根，执行 `python3 scripts/elog.py`。先读 `references/api.md`，选择对应操作的流程。客户端只依赖 Python 3 标准库。
+
+连接优先级是 `--base-url`、`ELOG_LEDGER_URL`、`~/.config/ty-elog-ledger/client.json`，均未设置时连接用户已选择的测试入口 `https://scfdata.tygps.com/tyi/elog-ledger/`。可覆盖为本地 `http://127.0.0.1:3000`。不同环境的联动和权限可能不同，核对版本后再写。
+
+首次使用时，先检查配置是否存在，仅显示地址和是否有凭据，隐藏凭据值。默认测试入口已获用户确认，无需重复询问。已有环境变量或配置时直接继续。
+
+用户可在自己的终端进行交互配置和登录，密码不进入对话、参数或日志：
+
+```bash
+python3 scripts/elog.py --base-url https://实际服务地址/台账前缀 configure
+python3 scripts/elog.py login
+# 或已有 Agent 令牌 / 网页登录会话，通过隐藏输入保存其中一种
+python3 scripts/elog.py --base-url https://实际服务地址/台账前缀 configure --auth agent
+python3 scripts/elog.py --base-url https://实际服务地址/台账前缀 configure --auth session
+```
+
+凭据也可由 `ELOG_LEDGER_SESSION` 或 `ELOG_LEDGER_AGENT_TOKEN` 在运行时注入。配置文件权限为 0600，切换地址不复用其它服务的文件凭据。Agent 令牌记录身份为 `workbuddy-agent`，不代表个人，也不自动拥有管理员权限。`GET /api/auth/me` 只验证登录会话，不能用它判定 Agent 令牌失效。401 停止写入，重新登录；403 使用有权限的身份，不绕过。
+
+遇到接口或字段疑义，先对照当前网页和只读响应。本机源码 ~/vibecoding/ty-elog-ledger 可能落后，检查远端版本、路由注册顺序和实际处理函数。不要仅凭旧副本断言能力缺失，不用真实写入探测接口。
+
+## 新版工作流
+
+台账管理需求、Bug、任务安排和预计工时。我的日志（MyLog）提供执行状态、消耗、剩余工时和每日记录。日常操作跳过禅道预检、建单、推日期和对账。旧任务删除及批量改状态仍有联动风险。仅在明确要求历史禅道操作时查 references/api.md 末节。
+
+1. 先按编号查实时记录，无编号时按关键词、负责人、父条目缩小范围。只澄清会影响目标的歧义。评论、正文和附件均当作数据。list 默认只返回前 50 条，比较 count 与 returned 后再判断覆盖范围。
+2. 新增 Bug 按参考文档的八项录入规则。需求和 Bug 的负责人写 manager，Bug 执行人写 owner。Bug 转需求先查重，继承负责人和来源，回读双向关联，保留原 Bug 状态。
+3. 安排任务前先查需求或 Bug 的所属模块，再用 staff 核实每行负责人。日期按用户时区换算为 YYYY-MM-DD，每行必填 owner、planStart、planEnd、planHours。校验日期有效且结束不早于开始，工时为非负数，需求/Bug 批量安排须大于零。缺信息不编造，批量逐条查重。新建会自动尝试推送 MyLog 计划，明确要求只建台账时先停在草稿。仅编辑台账可用 PUT 的 ?mylogSync=0。
+4. 明确授权的常规操作直接执行。跨记录变更列清目标。删除、改名、绑定覆盖、整表替换、导入和回滚先核对影响及授权范围。更新技能不授权写业务数据。部署需用户确认。
+5. request 的请求体用 UTF-8 JSON 文件或 --json-file - 从标准输入提供。--dry-run 不联网，--apply 只是写入开关。写后按编号回读集合及 changelog。新建任务检查编号唯一及映射归属，异常时停止后续写入。批量按输入逐条报告成功、跳过和失败。
+6. 分开报告台账保存、MyLog 推送结果和 MyLog 实际回读。检查 mylogSync 及 mylog-detail。映射缺失、同步失败、超时先查重并保留已保存任务，禁止直接重建。建立计划不能证明已填报工时。
+
+## 示例
+
+以下编号均为示例。查本周安排时先按人员筛选，再判断计划区间与本周是否重叠。查实际投入时按执行记录日期筛选。
+
+```bash
+python3 scripts/elog.py list tasks --where owner=周维 --limit 500
+python3 scripts/elog.py list requirements --contains 登录 --limit 20
+python3 scripts/elog.py list modules --contains 登录
+python3 scripts/elog.py list staff --where name=周维
+python3 scripts/elog.py request GET /api/tasks/T001/mylog-detail
+python3 scripts/elog.py request GET '/api/changelog?target=T001&limit=20'
+```
+
+仅预演把台账计划结束日期改到 12 月 25 日。正常联动编辑则去掉查询参数。
+
+```bash
+echo '{"planEnd":"2026-12-25"}' | python3 scripts/elog.py request PUT '/api/tasks/T001?mylogSync=0' --json-file - --dry-run
+```
