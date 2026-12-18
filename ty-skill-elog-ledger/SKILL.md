@@ -1,5 +1,5 @@
 ---
-name: ty-elog-ledger
+name: ty-skill-elog-ledger
 metadata:
   version: "1.0.0"
 description: 通过 e 日志台账后台 API 查询和维护需求、Bug、任务、版本、评论、相关人和人员配置，支持 Bug 转需求、模块维护、任务安排、我的日志（MyLog）计划同步、日志对账与实际工时查询。当用户提到 e 日志台账或要求操作该台账网页对应数据时使用。

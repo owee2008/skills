@@ -26,7 +26,7 @@
 首次安装方法见下方“部署”。已安装时进入公共目录，先检查现有身份。
 
 ```bash
-cd "$HOME/.agents/skills/ty-elog-ledger"
+cd "$HOME/.agents/skills/ty-skill-elog-ledger"
 python3 scripts/elog.py request GET /api/auth/me
 ```
 
@@ -36,7 +36,7 @@ python3 scripts/elog.py request GET /api/auth/me
 
 ## 使用方法
 
-在对话中输入“用 ty-elog-ledger 查我本周的任务和实际工时，列出未关联我的日志的任务”。也可在安装目录运行以下命令，将示例姓名和编号替换为实际值。
+在对话中输入“用 ty-skill-elog-ledger 查我本周的任务和实际工时，列出未关联我的日志的任务”。也可在安装目录运行以下命令，将示例姓名和编号替换为实际值。
 
 ```bash
 python3 scripts/elog.py list tasks --where owner=示例姓名 --limit 500
@@ -55,12 +55,12 @@ python3 scripts/elog.py request GET /api/tasks/T001/mylog-detail
 
 ```bash
 set -e
-dest="$HOME/.agents/skills/ty-elog-ledger"
+dest="$HOME/.agents/skills/ty-skill-elog-ledger"
 mkdir -p "$HOME/.agents/skills" "$HOME/.codex/skills" "$HOME/.workbuddy/skills"
 mkdir "$dest"
-git archive ty-elog-ledger/v1.0.0:ty-elog-ledger | tar -x -C "$dest"
+git archive ty-skill-elog-ledger/v1.0.0:ty-skill-elog-ledger | tar -x -C "$dest"
 for app in .codex .workbuddy; do
-  link="$HOME/$app/skills/ty-elog-ledger"
+  link="$HOME/$app/skills/ty-skill-elog-ledger"
   test ! -e "$link" && test ! -L "$link" || exit 1
   ln -s "$dest" "$link"
 done
@@ -75,6 +75,6 @@ python3 scripts/elog.py list tasks --limit 1
 
 | 日期 | 版本 | 项目 Git 标签 | 发布内容 |
 |---|---|---|---|
-| 2026-12-18 | 1.0.0 | `ty-elog-ledger/v1.0.0` | 首次纳入公共技能版本管理。合并两端的 Bug 录入与转需求规则，接入我的日志计划核对、执行记录查询和映射检查，新增模块及人员筛选。 |
+| 2026-12-18 | 1.0.0 | `ty-skill-elog-ledger/v1.0.0` | 首次纳入公共技能版本管理。合并两端的 Bug 录入与转需求规则，接入我的日志计划核对、执行记录查询和映射检查，新增模块及人员筛选。 |
 
 标签标识源码提交，客户端安装和服务端部署单独核实。后续发布在干净的项目目录运行 `bump-my-version show current_version`，核对基线后运行 `bump-my-version bump patch --dry-run` 预演。按变更范围选择 major、minor 或 patch，先同步技能元数据和发布记录、验证并提交，再运行对应的正式打标命令。配置仅创建本地标签。

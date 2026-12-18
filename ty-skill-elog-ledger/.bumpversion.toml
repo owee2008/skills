@@ -1,0 +1,6 @@
+[tool.bumpversion]
+commit = false
+tag = true
+push_tag = false
+tag_name = "ty-skill-elog-ledger/v{new_version}"
+tag_message = "标记 ty-skill-elog-ledger 技能版本 {new_version}"
