@@ -1,0 +1,6 @@
+interface:
+  display_name: "e 日志台账"
+  short_description: "维护 e 日志台账需求和任务，核对我的日志计划、执行记录与工时"
+  default_prompt: "使用 $ty-skill-elog-ledger 查询我当前未完成的任务，并按计划日期列出。"
+policy:
+  allow_implicit_invocation: true
