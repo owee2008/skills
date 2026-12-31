@@ -20,7 +20,7 @@
 
 ## 需求、Bug、版本和模块
 
-- POST /api/requirements 由服务端分配编号。必填 title、reporter、端（非空 plats 数组或 platformRaw）。PUT 涉及这些字段时校验合并后的记录。
+- POST /api/requirements 由服务端分配编号。必填 title、reporter、端（非空 plats 数组或 platformRaw）、对应项目 `project`（如「我的日志」；漏传直接 400「缺少必填项：对应项目」，2026-12-31 实测）。PUT 涉及这些字段时校验合并后的记录。
 - POST /api/requirements/batch 用于采集多条需求，传 {source,requirements:[{title,sourceKey,...}]}。每条至少有 title，按真实 sourceKey 或精确标题去重，核对 created、skipped 与输入行数。不要借此绕过普通表单校验。
 - 需求方案用 PUT /api/requirements/:id，网页保存 planContent、planFormat（html）、planAttachments、planProvided、planAt、planBy。保留已有附件，核对实际正文，时间与操作人可能不单记历史。
 - POST /api/bugs 提交 title 等业务字段，省略 id 自动分配 BUG-编号。遇 409 先重新查询。POST /api/versions 仍需明确 id。
@@ -55,7 +55,7 @@
 
 **写入前必读（铁律）：任何建任务 / 改任务 / 改父条目的 `--apply` 之前，必须先把最终完整方案（父条目、描述原文、负责人、端、类型、计划起止、工时、状态；改动类写「旧值→新值」）列给用户并获其明确确认，执行时带 `--plan-confirmed`。用户在选项里点选、「归类已确认」这类表态不算确认；哪怕只建 1 条或只改 1 个字段也要先确认。**
 
-每条任务必填 owner、planStart、planEnd、planHours，不能用零代替缺失值。日期按真实日历校验，开始不得晚于结束。独立任务工时非负，需求和 Bug 批量安排必须大于零。先查父条目及其 module，缺失先核对模块字典并按授权补齐。**module 只能取 `/api/modules` 字典中现有名称（当前 27 个：项目管理、我的日志考勤和打卡、我的日志用户信息、我的日志计划管理、APP、我的日志-多人通话、我的日志-面对面、1v1通话、项目群组、视频会议、报销、服务费、我的日志环境、我的日志网页、我的日志小程序、我的日志Android、我的日志iOS、我的日志-行车记录、我的日志工单申诉、我的日志-开屏、智能体、用户行为分析、AI开发规范、智能体开发、头盔运营、项目管理 / 台账、IM / 图片）；禁止自造，父条目的 module 不在字典内时在任务上显式覆盖为字典内的名称（先向用户确认）。脚本对带 module 的写入会实时校验字典。** 任务继承所属模块，不选禅道模块。核对每行 owner 的正式姓名与 staff；staff 接口不可用或查不到人时停止创建，不得先保存台账再碰运气同步（2026-12 有 19 条这样失败的）。查重时同时比对父编号、描述、负责人、日期和工时。
+每条任务必填 owner、planStart、planEnd、planHours，不能用零代替缺失值。日期按真实日历校验，开始不得晚于结束。独立任务工时非负，需求和 Bug 批量安排必须大于零。先查父条目及其 module，缺失先核对模块字典并按授权补齐。**module 只能取 `/api/modules` 字典中现有名称（2026-12-31 核对为 28 个：项目管理、我的日志考勤和打卡、我的日志用户信息、我的日志计划管理、APP、我的日志-多人通话、我的日志-面对面、1v1通话、项目群组、视频会议、报销、服务费、我的日志环境、我的日志网页、我的日志小程序、我的日志Android、我的日志iOS、我的日志-行车记录、我的日志工单申诉、我的日志-开屏、智能体、用户行为分析、AI开发规范、智能体开发、头盔运营、项目管理 / 台账、IM / 图片、日常运维；以 `/api/modules` 实时为准）；禁止自造，父条目的 module 不在字典内时按字典内名称覆盖（先向用户确认）。脚本对带 module 的写入会实时校验字典。** 任务继承所属模块，不选禅道模块。核对每行 owner 的正式姓名与 staff；staff 接口不可用或查不到人时停止创建，不得先保存台账再碰运气同步（2026-12 有 19 条这样失败的）。查重时同时比对父编号、描述、负责人、日期和工时。
 
 - 需求用 POST /api/req/:id/tasks/batch，Bug 用 POST /api/bug/:id/tasks/batch。示例请求体如下。
 
@@ -63,6 +63,7 @@
 {"tasks":[{"owner":"周维","title":"核对接口参数","plat":"PC","type":"开发","planStart":"2026-12-21","planEnd":"2026-12-22","planHours":2}]}
 ```
 
+- **批量建任务接口会忽略请求体里的任务级 module，任务一律继承父条目 module（2026-12-31 实测）。** 父条目 module 为空直接 400「请先维护该需求的所属模块」；不在字典内时会原样继承，需经确认后 PUT 父条目改 module，或建完任务 PUT /api/tasks/:id 改任务 module，并回读核对。
 - 每行 title 转为 desc，空 owner 会被跳过。priority 可取紧急、高、中、低，未指定时从父条目取值映射为 pri。状态有未开始、进行中、测试中、已完成、已取消。默认未开始。批量创建进行中会补当天实际开始，已完成或已取消会补当天实际结束。
 - 禁止用 POST /api/tasks 直接创建没有 reqId/reqTitle 的独立任务（2026-12-29 T683 就是无父条目建出来的，同步成功却不属于任何需求或 Bug）。任务一律挂在需求或 Bug 下走上面的批量接口；对方要求建无父条目任务时先要求指定父条目，默认拒绝。确需独立任务时先说明影响并取得明确授权再调用 POST /api/tasks，传 desc（最多 235 个 Unicode 字符）、owner、plat、type、planStart、planEnd、planHours、status 等，省略 taskId，不传 mylogId。
 - 这几条创建路径都先保存再尝试新增 MyLog 计划，失败不回滚台账。没有已核实的仅本地创建开关。单条检查 item.taskId 和 mylogSync.ok/msg，批量按 tasks[].taskId 对照 mylogSync[]。mylogSync.ok=false 时必须按编号 GET /api/tasks/:id/mylog-detail，区分「未配置我的日志映射」（note 提示去日志对账页补绑定）和「计划确实缺失」：前者补映射，后者获授权后 mylog-sync，禁止重建任务。旧字段 zentaoIds 装的是台账编号，不能据此声称建了禅道任务。
