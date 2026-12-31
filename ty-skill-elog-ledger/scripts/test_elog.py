@@ -88,6 +88,12 @@ class Tests(unittest.TestCase):
                     elog.main()
                     request.assert_called_once_with('POST', '/api/req/REQ-1/tasks/batch', {'tasks': []}, True, False)
 
+    def test_module_must_come_from_dictionary(self):
+        with patch.object(self.client, 'request', return_value={'items': [{'name': '智能体'}, {'name': 'APP'}]}):
+            elog.validate_modules(self.client, {'tasks': [{'module': '智能体'}]})
+            with self.assertRaises(elog.ClientError):
+                elog.validate_modules(self.client, {'tasks': [{'module': 'AI / 智能体'}]})
+
     def test_write_preserves_unicode_and_json(self):
         result = self.client.request('POST', '/api/tasks', {'desc': '核对参数', 'planHours': 2}, apply=True)
         self.assertEqual(result['item']['desc'], '核对参数')

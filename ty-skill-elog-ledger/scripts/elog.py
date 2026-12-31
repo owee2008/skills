@@ -141,6 +141,38 @@ class Client:
         return result
 
 
+def collect_modules(value):
+    """递归取出请求体里所有 module 字段的非空取值。"""
+    found = []
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k == 'module' and isinstance(v, str) and v.strip():
+                found.append(v.strip())
+            else:
+                found.extend(collect_modules(v))
+    elif isinstance(value, list):
+        for v in value:
+            found.extend(collect_modules(v))
+    return found
+
+
+def validate_modules(client, body):
+    """module 只能取 /api/modules 字典里的名称，不许自造。"""
+    requested = sorted(set(collect_modules(body)))
+    if not requested:
+        return
+    rows = client.request('GET', '/api/modules')
+    if isinstance(rows, dict):
+        rows = rows.get('items') or []
+    names = {r.get('name') for r in rows if isinstance(r, dict) and r.get('name')}
+    if not names:
+        raise ClientError('无法读取模块字典，拒绝写入自定义 module；先确认 /api/modules 可用')
+    unknown = [m for m in requested if m not in names]
+    if unknown:
+        raise ClientError('module 必须是台账模块字典中的名称，不允许自造：' + '、'.join(unknown)
+                          + '；可选：' + '、'.join(sorted(names)))
+
+
 def filter_rows(rows, where, contains, item_id):
     pairs = []
     for term in where:
@@ -222,6 +254,8 @@ def main():
         if args.apply and not args.dry_run and not args.plan_confirmed:
             raise ClientError('写入台账前必须先把最终完整方案（父条目、描述原文、负责人、端、类型、计划起止、工时、状态/改动字段）'
                               '列给用户并获其明确确认；未确认不得写入，确认后加 --plan-confirmed 再执行 --apply')
+        if args.apply and not args.dry_run and args.method != 'GET' and body is not None:
+            validate_modules(client, body)
         result = client.request(args.method, args.route, body, args.apply, args.dry_run)
     print(json.dumps(clean(result, (client.session, client.token)), ensure_ascii=False, indent=2))
 
