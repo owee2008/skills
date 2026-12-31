@@ -72,6 +72,22 @@ class Tests(unittest.TestCase):
             self.client.request('POST', '/api/tasks', {'desc': '测试'})
         self.assertEqual(Handler.seen, [])
 
+    def test_cli_apply_requires_plan_confirmed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'body.json'
+            path.write_text('{"tasks": []}', encoding='utf-8')
+            base = ['elog.py', 'request', 'POST', '/api/req/REQ-1/tasks/batch', '--json-file', str(path), '--apply']
+            with patch.object(elog, 'load_config', return_value={'agent_token': 'fake-token'}):
+                with patch('sys.argv', base), patch.object(elog.Client, 'request') as request:
+                    with self.assertRaises(elog.ClientError):
+                        elog.main()
+                    request.assert_not_called()
+                with patch('sys.argv', base + ['--plan-confirmed']), \
+                        patch.object(elog.Client, 'request', return_value={'ok': True}) as request, \
+                        patch('builtins.print'):
+                    elog.main()
+                    request.assert_called_once_with('POST', '/api/req/REQ-1/tasks/batch', {'tasks': []}, True, False)
+
     def test_write_preserves_unicode_and_json(self):
         result = self.client.request('POST', '/api/tasks', {'desc': '核对参数', 'planHours': 2}, apply=True)
         self.assertEqual(result['item']['desc'], '核对参数')

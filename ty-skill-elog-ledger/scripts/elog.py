@@ -172,6 +172,8 @@ def main():
     req.add_argument('route')
     req.add_argument('--json-file', help='UTF-8 JSON 文件；- 表示从标准输入读取')
     req.add_argument('--apply', action='store_true')
+    req.add_argument('--plan-confirmed', action='store_true',
+                     help='已向用户展示最终完整写入方案并获明确确认；--apply 写入台账时必填')
     req.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     config = load_config()
@@ -217,6 +219,9 @@ def main():
         if args.json_file:
             text = sys.stdin.read() if args.json_file == '-' else Path(args.json_file).read_text(encoding='utf-8')
             body = json.loads(text)
+        if args.apply and not args.dry_run and not args.plan_confirmed:
+            raise ClientError('写入台账前必须先把最终完整方案（父条目、描述原文、负责人、端、类型、计划起止、工时、状态/改动字段）'
+                              '列给用户并获其明确确认；未确认不得写入，确认后加 --plan-confirmed 再执行 --apply')
         result = client.request(args.method, args.route, body, args.apply, args.dry_run)
     print(json.dumps(clean(result, (client.session, client.token)), ensure_ascii=False, indent=2))
 
