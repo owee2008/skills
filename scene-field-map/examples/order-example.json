@@ -1,0 +1,122 @@
+{
+  "models": [
+    { "key": "order", "name": "订单模型" },
+    { "key": "payment", "name": "支付单" },
+    { "key": "order_item", "name": "订单明细" }
+  ],
+  "fields": {
+    "id": "订单主键",
+    "order_no": "订单号",
+    "user_id": "下单用户",
+    "status": "订单状态",
+    "pay_amount": "实付金额",
+    "created_at": "下单时间",
+    "receiver_name": "收货人",
+    "address": "收货地址",
+    "paid_at": "支付时间",
+    "pay_trade_no": "支付流水号",
+    "shipped_at": "发货时间",
+    "logistics_no": "物流单号",
+    "carrier": "承运商",
+    "received_at": "收货时间",
+    "refund_no": "退款单号",
+    "refund_amount": "退款金额",
+    "refund_status": "退款状态",
+    "refund_at": "退款时间",
+    "cancel_reason": "取消原因",
+    "cancel_at": "取消时间",
+    "item_id": "明细主键",
+    "order_id": "所属订单",
+    "sku_name": "商品名",
+    "qty": "数量",
+    "item_close": "明细关闭",
+    "pay_no": "支付单号",
+    "pay_channel": "支付渠道",
+    "pay_at": "支付时间",
+    "pay_status": "支付状态",
+    "refund_flag": "是否退款"
+  },
+  "scenes": [
+    {
+      "key": "submit",
+      "name": "提交订单",
+      "ops": [
+        { "model": "order", "field": "id", "type": "create" },
+        { "model": "order", "field": "order_no", "type": "create" },
+        { "model": "order", "field": "user_id", "type": "create" },
+        { "model": "order", "field": "status", "type": "create" },
+        { "model": "order", "field": "pay_amount", "type": "create" },
+        { "model": "order", "field": "created_at", "type": "create" },
+        { "model": "order", "field": "receiver_name", "type": "create" },
+        { "model": "order", "field": "address", "type": "create" },
+        { "model": "order_item", "field": "item_id", "type": "create" },
+        { "model": "order_item", "field": "order_id", "type": "create" },
+        { "model": "order_item", "field": "sku_name", "type": "create" },
+        { "model": "order_item", "field": "qty", "type": "create" }
+      ]
+    },
+    {
+      "key": "pay",
+      "name": "支付成功",
+      "ops": [
+        { "model": "order", "field": "status", "type": "update" },
+        { "model": "order", "field": "pay_amount", "type": "update" },
+        { "model": "order", "field": "paid_at", "type": "create" },
+        { "model": "order", "field": "pay_trade_no", "type": "create" },
+        { "model": "payment", "field": "pay_no", "type": "create" },
+        { "model": "payment", "field": "pay_channel", "type": "create" },
+        { "model": "payment", "field": "pay_at", "type": "create" },
+        { "model": "payment", "field": "pay_status", "type": "create" }
+      ]
+    },
+    {
+      "key": "ship",
+      "name": "商家发货",
+      "ops": [
+        { "model": "order", "field": "status", "type": "update" },
+        { "model": "order", "field": "shipped_at", "type": "create" },
+        { "model": "order", "field": "logistics_no", "type": "create" },
+        { "model": "order", "field": "carrier", "type": "create" }
+      ]
+    },
+    {
+      "key": "receive",
+      "name": "确认收货",
+      "ops": [
+        { "model": "order", "field": "status", "type": "update" },
+        { "model": "order", "field": "received_at", "type": "create" }
+      ]
+    },
+    {
+      "key": "refund_apply",
+      "name": "申请退款",
+      "ops": [
+        { "model": "order", "field": "status", "type": "update" },
+        { "model": "order", "field": "refund_no", "type": "create" },
+        { "model": "order", "field": "refund_amount", "type": "create" },
+        { "model": "order", "field": "refund_status", "type": "create" },
+        { "model": "payment", "field": "refund_flag", "type": "update" }
+      ]
+    },
+    {
+      "key": "refund_done",
+      "name": "退款完成",
+      "ops": [
+        { "model": "order", "field": "refund_at", "type": "create" },
+        { "model": "order", "field": "refund_amount", "type": "update" },
+        { "model": "order", "field": "refund_status", "type": "update" },
+        { "model": "payment", "field": "refund_flag", "type": "update" }
+      ]
+    },
+    {
+      "key": "cancel",
+      "name": "取消订单",
+      "ops": [
+        { "model": "order", "field": "status", "type": "update" },
+        { "model": "order", "field": "cancel_reason", "type": "create" },
+        { "model": "order", "field": "cancel_at", "type": "create" },
+        { "model": "order_item", "field": "item_close", "type": "update" }
+      ]
+    }
+  ]
+}

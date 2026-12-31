@@ -1,0 +1,4 @@
+interface:
+  display_name: "TSE 云函数路由管理"
+  short_description: "受控创建、查询和修改 TSE 的 SCF 服务路由"
+  default_prompt: "使用 $tse-scf-route 根据开发申请清单预览并办理 TSE 云函数服务路由。"

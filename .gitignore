@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.pyc
+.scratch/
+
+# 本机绝对路径软链，不随仓库同步
+/b
+/apifox-orchestrate
+/ty-code-map
+
+# 体积较大的本地技能目录（不进仓库）
+/impeccable/

@@ -1,0 +1,10 @@
+{
+  "_note": "周维个人 OSS 默认配置。环境变量优先级更高：ZW_OSS_VAULT_ADDR / ZW_OSS_VAULT_PATH / ZW_OSS_BUCKET / ZW_OSS_ENDPOINT / ZW_OSS_ACL / ZW_OSS_REMOTE / ZW_OSS_RCLONE；Vault token 取 VAULT_TOKEN 或 ~/.vault-token。不要把 AK/SK 写进本文件。",
+  "vault_addr": "http://127.0.0.1:8200",
+  "vault_path": "secret/data/aliyun/oss/zhouwei",
+  "bucket": "owee",
+  "endpoint": "oss-cn-beijing.aliyuncs.com",
+  "acl": "private",
+  "remote": "zw-oss",
+  "rclone": null
+}

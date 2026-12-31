@@ -54,8 +54,8 @@ Do **not** hard-code another product's directory (such as `~/.hermes/...`). Reso
 The resolved directory is `~/.workbuddy/workspace/logtmp/` for WorkBuddy. Files under `<LOGTMP_DIR>`:
 
 - `<LOGTMP_DIR>/logtmp.json` — **single source of truth** (database).
-- `<LOGTMP_DIR>/worklog.html` — derived read-only web view (JSON embedded inline; opens by double-click, no server, no CORS).
-- `<LOGTMP_DIR>/update_webpage.py` — regenerates `worklog.html` from `logtmp.json`.
+- `<LOGTMP_DIR>/worklog.html` — derived read-only web view (JSON embedded inline; opens by double-click, no server, no CORS). **⏸️ 2026-09-23 起暂停：该页面待重新设计，`worklog.html` 既不自动重建、也不打开/预览/推入结果面板。** 除非 Zhou 明确说「重建/打开日志页」。注意：脚本里从来没有"打开"逻辑（只写文件），此前弹窗来自结果面板推送。
+- `<LOGTMP_DIR>/update_webpage.py` — regenerates `worklog.html` from `logtmp.json`. 页面重设计期间**保留脚本不删**，仅按需手动执行。
 - `<LOGTMP_DIR>/legacy/` — retired pre-JSON Markdown data (do not touch unless recovering).
 
 ### logtmp.json schema
@@ -86,9 +86,9 @@ Rules:
 
 - `W$n` is a **positional identifier**: `days["YYYY-MM-DD"].items[n-1]` (index 0 → W1). Do not store `id` fields; assign W numbers in replies by array order.
 - `ongoing` is top-level and cross-day by construction — there is **no daily reset**, nothing to clear, nothing to archive. Every day's records stay under its own date key forever.
-- After **every** write/update/integration/check-that-changes-data, set `updated_at` and regenerate the web page: run the managed python:
+- After **every** write/update/integration/check-that-changes-data, set `updated_at`. **⏸️ 2026-09-23 起不改跑 `update_webpage.py`** —— `worklog.html` 待重新设计，重建逻辑暂停；只有 Zhou 明确要求时才执行：
   `/Users/zhou/.workbuddy/binaries/python/versions/3.13.12/bin/python3 <LOGTMP_DIR>/update_webpage.py`
-  (script exists at that path; it rewrites `updated_at` itself). If it is ever missing, recreate it from the current `worklog.html`-generation logic before reporting success.
+  (script exists at that path; it rewrites `updated_at` itself — so when it is NOT run, set `updated_at` by hand in the JSON edit.)
 - Read the file with the Read tool before editing it (Write tool refuses stale writes). Preserve valid JSON at all times; after edits, quick-check that the file still parses (`python3 -c "import json;json.load(open('<path>'))"`) only if a runtime or the user requests verification — routine captures skip ad-hoc verification.
 - The web page can locally mark items as reported and export an updated `logtmp.json`. Treat page exports as **drafts**: do not overwrite the store from them and do not treat them as company submissions unless Zhou explicitly confirms.
 
@@ -114,7 +114,7 @@ Rules:
 2. Read `logtmp.json`.
 3. Ensure `days["YYYY-MM-DD"]` exists; if not, create `{"items": [], "reminders": []}`.
 4. Append `{"time": "HH:mm", "content": "<原文>", "report_status": "未上报", "reported_hours": 0, "reported_at": null, "record_id": null, "updates": []}` to `items`.
-5. Set `updated_at`; regenerate `worklog.html`.
+5. Set `updated_at` (hand-written while `worklog.html` is paused; see Rules above).
 
 Use the user's original wording as much as possible; keep it short. Strip a leading `tmplog ` control prefix from the saved content (the note itself, not a control command, is what gets stored).
 
@@ -200,6 +200,17 @@ Workflow:
 - Use the artifact/source time for nested updates when known (e.g. `14:13`) rather than the current wall clock.
 - Backfilled standalone items get normal default reporting metadata (`未上报` / 0h), then reply with that day's full W-list.
 
+### Multi-day backfill (把某个项目的逐日变更回填到对应日期)
+
+Trigger: Zhou says some form of `这个任务之前每天的变更写入对应日期的tmplog`.
+
+1. **One day = one date key; one coherent task = one `W$n` per day** — not one cross-day item, and not a separate item per micro-change. That day's concrete changes go into its nested `updates`.
+2. **Anchor the `time` field on verifiable evidence, never on recall.** Sources: project memory files (`.workbuddy/memory/YYYY-MM-DD.md`), artifact mtimes (`stat -f "%Sm %N" -t "%m-%d %H:%M"` over `tickets/`, `tools/`, `data/`, screenshots), and dated `.bak-*` files. Use the day's **first** documented timestamp. No anchor → omit precision and say so; never invent `HH:mm`.
+3. **Use backups/screenshots to date changes the daily log never recorded**: a `.bak-YYYYMMDD-HHMMSS` or a screenshot proves a feature existed after that moment and — combined with an earlier backup lacking it — not before. Mark such entries `（当日记忆未记载，据文件落盘时间归入）`.
+4. **Append one `补录说明` update per backfilled item** naming the write date and source (`据项目记忆与文件落盘时间回溯写入（源 memory/YYYY-MM-DD.md）`), so real-time records stay distinguishable from reconstructions.
+5. **Never rewrite `report_status` / `reported_hours` on an already-reported item.** Backfilled changes are nested `updates` only. If the day's real work clearly exceeds the reported hours, raise it as a question — do not silently renumber.
+6. **Flag stale derivatives.** After a backfill, any file generated earlier from `logtmp.json` (`YYYY-MM-DD-hours.md`, range exports) no longer matches — say so in the reply; regenerate only if asked.
+
 ## Work-Hours Backfill from Archived Tmplog
 
 Use when the user asks to补工时 from a prior day, e.g. `昨天tmplog list` then `YYYY-MM-DD W1 记录工时 0.5`.
@@ -221,6 +232,12 @@ Workflow:
 
 3. Same W recorded again → update the row, recalc the total.
 4. Local draft only; no teamlog/ZenTao writes unless the user explicitly asks.
+5. When the draft is meant to feed an actual MyLog submission, widen it to `序号 | 上报正文 | 挂靠计划 | 工时 | 状态` so the exact wording and target plan are reviewable before `prepare_execution_report`.
+6. **上报正文不加计划名前缀** (Zhou's rule, 2026-09-23): use the user's own wording; do NOT prepend the plan title (`我的日志项目管理和运维（2026年3季度）：…`). Even if `zentao_candidates` comes back empty because of the missing prefix, you can still bind a plan: `prepare` also returns `available_zentao_plans` (all open plans for that date), and `preview` accepts `execution_type=zentao` + `selected_plan_id=<id from that list>` regardless of similarity (verified 2026-09-23: similarity 0.03 still bound 66851). If neither list contains the plan Zhou wants, stop and surface it — never re-add the prefix on your own, and any smaller normalization needs his explicit OK first.
+7. **`available_zentao_plans` 是服务端固定池，不是禅道「进行中」任务的实时集合** (2026-09-30 verified): the same user gets the identical 4 plans on 2026-09-28 and 2026-09-30, and it does not change after 90s. Switching a ZenTao task from `wait` to `doing` (with `realStarted` on the log date) still does **not** put it in the pool — `preview` keeps rejecting `selected_plan_id` with `selected_plan_id不在准备阶段展示的候选计划中`. So when Zhou says "this item belongs to task X" and X is missing from the pool, do **not** retry, do **not** change the date, and do **not** go edit ZenTao status: report it as a server-side pool gap and stop. Do not infer the pool from ZenTao either — the pool's `remaining_hours` can disagree with ZenTao's `left` (66851: pool 85.0 vs ZenTao 40.5).
+8. **换挂靠计划 = 删旧 + 重报，且必须先确认新计划能挂上再删** (2026-09-30): `preview_update_execution` carries only `txt` + `old/new_project_id` (MyLog's own project, **not** a ZenTao plan) — there is no plan field. And `preview_delete_execution` warns that for `execution_type=zentao` records the old interface deletes only the local MyLog record and does **not** roll back the ZenTao effort, so delete-then-repost leaves a phantom extra effort on the old plan (66733 kept 1.5h: cost 2.5→4, left 47.5→46, written by the `机器人-任务和日志` account). Discipline: only delete **after** the new plan is in the pool and `preview_create_execution` succeeds. Whether to claw back the ZenTao-side effort is a separate decision for Zhou — never do it unasked.
+9. **核对「是否真落库」去看禅道侧的工时条目，这是最硬的证据** (2026-09-30): on `https://tycd.tygps.com/biz/task-view-<taskId>.html` the action list shows every MyLog-pushed effort with its **verbatim body text**, hours, the `机器人-任务和日志` account, and the push timestamp — validating body / hours / plan all at once. Harder than `prepare`'s `duplicate_logs` (which only proves a same-text log exists) and far better than the unreliable `list_execution_logs`. Split the HTML on `<li value='N'>` and regex `日期时间, recorded by <strong>X</strong> and it cost <strong>Y</strong> hours` plus the comment div. Verified for the 09-28 batch: 66851 ×5 (2/1/1.5/1.5/1), 67232 ×1 (1.5), 66733 ×1 (1.5) = 10h.
+10. **重复上报会产生重复记录** (2026-09-30): before re-reporting anything because Zhou asks again, check whether that batch is already reported — all 09-28 items except W4 were `verified` since 01:45~01:47. Confirm the existing state (ZenTao effort entries) and say "already reported, no action needed" instead of blindly resubmitting.
 
 ## Monthly or Date-Range Export
 
